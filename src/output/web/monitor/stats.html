@@ -1,83 +1,488 @@
 <style>
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 12px; margin-bottom: 22px; }
-  .stat { background: var(--panel); border-radius: 12px; padding: 12px 14px; }
-  .stat .label { color: var(--muted); font-size: 12px; }
-  .stat .value { font-size: 22px; font-weight: 700; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
-  .stat.answer, .stat.mode { cursor: pointer; transition: transform 120ms ease-out; }
-  .stat.answer:active, .stat.mode:active { transform: translateY(1px) scale(0.97); transition-duration: 70ms; }
-  @media (prefers-reduced-motion: reduce) { .stat.answer, .stat.answer:active, .stat.mode, .stat.mode:active { transition: none; transform: none; } }
-  .actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: -10px 0 18px; }
-  .limit { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-  .limit input { width: 64px; font: 700 15px var(--font); padding: 6px 8px; border: none; border-radius: 8px; background: var(--panel); color: var(--text); text-align: center; }
-  .limit button { font: 700 14px var(--font); padding: 7px 12px; border: none; border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
-  .buttons { display: flex; gap: 8px; }
-  .danger { font: 700 14px var(--font); padding: 8px 14px; border: none; border-radius: 8px; background: var(--panel); color: var(--error); cursor: pointer; }
-  .danger.armed { background: var(--error); color: #ffffff; }
-  .danger:disabled { opacity: 0.45; cursor: default; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .stat {
+    appearance: none;
+    background: var(--lg-plane-bg, var(--lg-shell-bg, rgba(255, 253, 248, 0.84)));
+    backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    -webkit-backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    border: 1px solid var(--lg-plane-border, var(--lg-shell-border, rgba(255, 255, 255, 0.90)));
+    border-radius: 24px;
+    box-shadow: var(--lg-plane-shadow, 0 0 0 0.5px var(--lg-shell-outer-line, rgba(15, 23, 42, 0.12)), var(--lg-shell-shadow, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -10px rgba(15, 23, 42, 0.10)));
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    min-height: 92px;
+    text-align: left;
+    color: var(--text);
+    font-family: var(--font);
+  }
+  .stat > *,
+  .actions button,
+  .actions input {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .stat .label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.25;
+    min-height: 20px;
+  }
+  .stat .affordance {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+    flex-shrink: 0;
+    opacity: 0.85;
+    transition: color 140ms var(--ease-out, ease-out), opacity 140ms var(--ease-out, ease-out);
+  }
+  .stat .affordance[hidden] { display: none; }
+  .stat .value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(18px, 1.8vw, 22px);
+    font-weight: 700;
+    line-height: 28px;
+    min-height: 28px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  #stat-status.is-live { color: var(--lg-tint-green-ink, #0E351A); }
+  #stat-status.is-waiting { color: var(--lg-tint-amber-ink, #4A2606); }
+  #stat-answer {
+    transition: filter 160ms var(--ease-out, ease-out), opacity 160ms var(--ease-out, ease-out), color 160ms var(--ease-out, ease-out);
+  }
+  #stat-answer.is-swapping { filter: blur(2px); opacity: 0.45; }
+  #stat-answer.is-masked { letter-spacing: 0.16em; color: var(--muted); }
+  #stat-answer.is-revealed { letter-spacing: 0.08em; color: var(--lg-tint-green-ink, #0E351A); }
+
+  button.stat {
+    cursor: pointer;
+    transition: border-color 140ms var(--ease-out, ease-out), background-color 140ms var(--ease-out, ease-out), box-shadow 140ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out);
+  }
+  .stat.mode {
+    overflow: visible;
+    position: relative;
+    z-index: 1;
+  }
+  .stat.mode:hover,
+  .stat.mode:focus-within {
+    z-index: 3;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button.stat:not(:disabled):hover {
+      transform: translateY(-1px);
+      filter: none;
+      border-color: var(--lg-tint-blue-border, rgba(44, 78, 114, 0.32));
+      filter: brightness(1.015);
+    }
+    button.stat:not(:disabled):hover .affordance { color: var(--lg-tint-blue-ink, #0B2E52); opacity: 1; }
+  }
+  button.stat:not(:disabled):active {
+    transform: translateY(1px) scale(0.98);
+    transition-duration: 70ms;
+  }
+
+  /* Action toolbar card */
+  .actions {
+    background: var(--lg-plane-bg, var(--lg-shell-bg, rgba(255, 253, 248, 0.84)));
+    backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    -webkit-backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    border: 1px solid var(--lg-plane-border, var(--lg-shell-border, rgba(255, 255, 255, 0.90)));
+    border-radius: 24px;
+    box-shadow: var(--lg-plane-shadow, 0 0 0 0.5px var(--lg-shell-outer-line, rgba(15, 23, 42, 0.12)), var(--lg-shell-shadow, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -10px rgba(15, 23, 42, 0.10)));
+    padding: 14px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: -8px;
+  }
+  .limit-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .limit-label {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+  }
+  .limit-select-wrap {
+    position: relative;
+    z-index: 1;
+    min-width: 128px;
+  }
+  .limit-select-wrap:focus-within { z-index: 3; }
+  .limit-select-trigger {
+    width: 100%;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font: 600 13px/1 var(--font);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+  .danger {
+    --action-height: 36px;
+    height: 36px;
+    font: 600 13px/1 var(--font);
+    letter-spacing: -0.005em;
+    padding: 0 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .stat,
+    .actions {
+      background: var(--surface, #FFFFFF);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  @media (max-width: 1120px) {
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 560px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .actions { padding: 14px; }
+    .buttons { width: 100%; }
+    .buttons .danger { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    button.stat, button.stat:active, button.stat:hover, .stat .affordance, #stat-answer, .limit-select-trigger, .danger {
+      transition: none;
+      transform: none;
+    }
+  }
 </style>
 <section class="stats">
-  <div class="stat"><div class="label" data-i18n="status"></div><div class="value" id="stat-status"></div></div>
-  <div class="stat"><div class="label" data-i18n="connected_count"></div><div class="value" id="stat-connected"></div></div>
-  <div class="stat"><div class="label" data-i18n="winners_count"></div><div class="value" id="stat-winners"></div></div>
-  <div class="stat answer" id="stat-answer-box" data-i18n-title="answer_toggle"><div class="label" data-i18n="answer_label"></div><div class="value" id="stat-answer"></div></div>
-  <div class="stat mode" id="stat-mode-box"><div class="label" data-i18n="net_mode"></div><div class="value" id="stat-mode"></div></div>
+  <div class="stat">
+    <div class="label"><span data-i18n="status"></span></div>
+    <div class="value is-waiting" id="stat-status"></div>
+  </div>
+  <div class="stat">
+    <div class="label"><span data-i18n="connected_count"></span></div>
+    <div class="value" id="stat-connected"></div>
+  </div>
+  <div class="stat">
+    <div class="label"><span data-i18n="winners_count"></span></div>
+    <div class="value" id="stat-winners"></div>
+  </div>
+  <button type="button" class="stat answer lg-tactile" data-no-glass id="stat-answer-box" data-i18n-title="answer_toggle" aria-pressed="false">
+    <div class="label">
+      <span data-i18n="answer_label"></span>
+      <svg class="affordance" id="answer-eye-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/>
+        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
+        <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/>
+        <path d="m2 2 20 20"/>
+      </svg>
+      <svg class="affordance" id="answer-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </div>
+    <div class="value is-masked" id="stat-answer"></div>
+  </button>
+  <div class="stat mode" id="stat-mode-box" data-pop-key="stat-mode">
+    <div class="label"><span id="stat-mode-title" data-i18n="net_mode"></span></div>
+    <button type="button" class="lg-select-trigger" id="mode-select-trigger" data-glass-host="" aria-labelledby="stat-mode-title"><span class="lg-select-value" id="mode-select-value">TCP</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lg-select-chevron"><path d="m6 9 6 6 6-6"/></svg></button>
+  </div>
 </section>
 <div class="actions">
-  <label class="limit"><span data-i18n="next_limit"></span>
-    <input id="time-limit" type="number" min="0" max="__MAX_MINUTES__" step="1"> <span data-i18n="minutes_note"></span>
-    <button id="save-limit" data-i18n="save"></button>
-  </label>
+  <div class="limit-control">
+    <span class="limit-label" data-i18n="next_limit"></span>
+    <div class="limit-select-wrap">
+      <button type="button" class="lg-select-trigger limit-select-trigger" id="limit-select-trigger" data-glass-host="" aria-haspopup="listbox" aria-expanded="false">
+        <span class="lg-select-value" id="limit-select-value">—</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lg-select-chevron"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+  </div>
   <div class="buttons">
-    <button class="danger" id="kick-all"></button>
-    <button class="danger" id="end-round"></button>
+    <button type="button" class="danger lg-glass-btn lg-tone-rose" id="kick-all"></button>
+    <button type="button" class="danger lg-glass-btn lg-tone-amber" id="end-round"></button>
   </div>
 </div>
 <script>
   let showAnswer = false;
   const SECONDS_PER_MINUTE = 60;
-  const limitInput = document.getElementById("time-limit");
+  const modeBox = document.getElementById("stat-mode-box");
+  const modeValueEl = document.getElementById("mode-select-value");
+  const answerBox = document.getElementById("stat-answer-box");
+  const answerVal = document.getElementById("stat-answer");
+  const eyeOpen = document.getElementById("answer-eye-open");
+  const eyeClosed = document.getElementById("answer-eye-closed");
+  const statusEl = document.getElementById("stat-status");
+  const connectedEl = document.getElementById("stat-connected");
+  const winnersEl = document.getElementById("stat-winners");
+  const prevStats = { status: null, connected: null, winners: null, answer: null, mode: null };
+  const HAS_DIGIT = /\d/;
+  let answerSwapTimer = null;
+
+  function updateStatText(el, key, value) {
+    const next = String(value);
+    if (prevStats[key] === next) return;
+    const shouldRoll = prevStats[key] !== null;
+    prevStats[key] = next;
+    el.textContent = next;
+    if (shouldRoll) animateRoll(el);
+  }
+
+  function updateStatDigits(el, key, value) {
+    const next = String(value);
+    const prev = prevStats[key];
+    if (prev === next) return;
+    prevStats[key] = next;
+    if (HAS_DIGIT.test(next) && typeof renderRollingDigits === "function") {
+      if (prev !== null && !HAS_DIGIT.test(prev)) {
+        delete el.dataset.rollPrev;
+        delete el.dataset.rollInit;
+      }
+      renderRollingDigits(el, next);
+      if (prev !== null && !HAS_DIGIT.test(prev)) animateRoll(el);
+    } else {
+      delete el.dataset.rollPrev;
+      delete el.dataset.rollInit;
+      el.textContent = next;
+      if (prev !== null) animateRoll(el);
+    }
+  }
+
   function clockText(seconds) {
     return Math.floor(seconds / SECONDS_PER_MINUTE) + ":" + String(seconds % SECONDS_PER_MINUTE).padStart(2, "0");
   }
-  function saveLimit() {
-    postAction("time_limit", { minutes: limitInput.value });
-    flashText(document.getElementById("save-limit"), "saved");
-    limitInput.blur();
-  }
-  document.getElementById("save-limit").addEventListener("click", saveLimit);
-  limitInput.addEventListener("keydown", (event) => { if (event.key === "Enter") saveLimit(); });
   const endButton = document.getElementById("end-round");
-  endButton.addEventListener("click", () => confirmTap("end", () => postAction("end")));
+  endButton.addEventListener("click", () => confirmTap("end", () => postAction("end"), {
+    onArm: () => {
+      showIsland("warning", t("end_confirm"));
+      animatePop(endButton);
+      triggerHaptic("warning");
+    },
+    onConfirm: () => {
+      showIsland("success", t("end_round"));
+      triggerHaptic("success");
+    },
+  }));
   const kickAllButton = document.getElementById("kick-all");
-  kickAllButton.addEventListener("click", () => confirmTap("kick_all", () => postAction("kick_all")));
+  kickAllButton.addEventListener("click", () => confirmTap("kick_all", () => postAction("kick_all"), {
+    onArm: () => {
+      showIsland("warning", t("kick_all_confirm"));
+      animatePop(kickAllButton);
+      triggerHaptic("warning");
+    },
+    onConfirm: () => {
+      showIsland("success", t("kick_all"));
+      triggerHaptic("success");
+    },
+  }));
+
+  const LIMIT_PRESETS = [0, 1, 3, 5, 10, 15, 20, 30, 60, 120];
+  let limitSelect = null;
+  let lastLimitMinutes = 0;
+  let limitOptionsSig = "";
+  function buildLimitOptions(currentMinutes) {
+    const mins = LIMIT_PRESETS.slice();
+    const cur = Number(currentMinutes);
+    if (Number.isInteger(cur) && cur > 0 && !mins.includes(cur)) {
+      mins.push(cur);
+      mins.sort((a, b) => a - b);
+    }
+    return mins.map((m) => ({
+      value: String(m),
+      label: m === 0 ? t("limit_unlimited") : t("limit_minutes", { minutes: m }),
+    }));
+  }
+  function syncLimitSelect(mins) {
+    if (Number.isFinite(mins) && mins >= 0) lastLimitMinutes = mins;
+    if (!limitSelect) return;
+    const opts = buildLimitOptions(lastLimitMinutes);
+    const sig = opts.map((o) => o.value + ":" + o.label).join("|");
+    if (sig !== limitOptionsSig && typeof limitSelect.setOptions === "function") {
+      limitSelect.setOptions(opts);
+      limitOptionsSig = sig;
+    }
+    limitSelect.setValue(String(lastLimitMinutes));
+  }
+  async function saveLimitMinutes(minutes) {
+    const response = await fetch(api("time_limit"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minutes }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.ok === false) throw new Error("Error");
+    poll();
+  }
+
   let currentMode = "TCP";
-  document.getElementById("stat-mode-box").addEventListener("click", () => {
-    const next = currentMode === "TCP" ? "UDP" : "TCP";
-    confirmTap("mode", () => postAction("mode", { mode: next }));
-  });
-  document.getElementById("stat-answer-box").addEventListener("click", () => {
+  let modeSelectOpen = false;
+  let savedModeTip = "";
+  attachNetPopover(modeBox, { toggleOnClick: false });
+
+  answerBox.addEventListener("click", () => {
     showAnswer = !showAnswer;
+    triggerHaptic("selection");
+    if (!prefersReducedMotion()) {
+      answerVal.classList.add("is-swapping");
+      clearTimeout(answerSwapTimer);
+      answerSwapTimer = setTimeout(() => answerVal.classList.remove("is-swapping"), 150);
+    }
     renderAll();
   });
+
   renderers.push((data) => {
-    document.getElementById("stat-status").textContent =
-      !data.on ? t("waiting") : data.remaining ? t("timer", { clock: clockText(data.remaining) }) : t("status_on");
-    if (document.activeElement !== limitInput) limitInput.value = Math.round(data.time_limit / SECONDS_PER_MINUTE);
+    let statusText;
+    if (!data.on) {
+      statusText = t("waiting");
+    } else if (data.remaining) {
+      statusText = t("timer", { clock: clockText(data.remaining) });
+    } else {
+      statusText = t("status_on");
+    }
+    updateStatDigits(statusEl, "status", statusText);
+    statusEl.classList.toggle("is-live", Boolean(data.on));
+    statusEl.classList.toggle("is-waiting", !data.on);
+
+    syncLimitSelect(Math.round(data.time_limit / SECONDS_PER_MINUTE));
+
     const net = data.net;
     currentMode = net.mode;
-    const nextMode = net.mode === "TCP" ? "UDP" : "TCP";
-    document.getElementById("stat-mode").textContent = isArmed("mode") ? t("net_mode_confirm", { mode: nextMode }) : net.mode;
-    document.getElementById("stat-mode-box").title = "ch3_p2_udp = " + (net.mode === "UDP") + " (" + net.mode + ")";
-    document.getElementById("stat-connected").textContent = data.connected;
-    document.getElementById("stat-winners").textContent = data.winners + "/" + data.total;
-    document.getElementById("stat-answer").textContent = !data.ans ? "—" : showAnswer ? data.ans : "••••";
+    const isUdp = net.mode === "UDP";
+    const modeTip = "ch3_p2_udp = " + isUdp + " (" + net.mode + ")";
+    savedModeTip = modeTip;
+    if (modeSelectOpen) {
+      delete modeBox.dataset.tip;
+    } else {
+      modeBox.dataset.tip = modeTip;
+    }
+    modeBox.removeAttribute("title");
+    if (window.__syncModeSelect) {
+      window.__syncModeSelect(net.mode);
+    } else if (modeValueEl) {
+      modeValueEl.textContent = net.mode;
+    }
+
+    updateStatDigits(connectedEl, "connected", data.connected);
+    updateStatDigits(winnersEl, "winners", data.winners + "/" + data.total);
+
+    const answerText = !data.ans ? "—" : showAnswer ? data.ans : "••••";
+    updateStatText(answerVal, "answer", answerText);
+    answerVal.classList.toggle("is-revealed", Boolean(data.ans && showAnswer));
+    answerVal.classList.toggle("is-masked", Boolean(data.ans && !showAnswer));
+    answerBox.setAttribute("aria-pressed", String(showAnswer));
+    const answerHint = t("answer_toggle");
+    answerBox.setAttribute("aria-label", t("answer_label") + " — " + answerHint);
+    eyeOpen.toggleAttribute("hidden", !showAnswer);
+    eyeClosed.toggleAttribute("hidden", showAnswer);
+
     const armed = data.on && isArmed("end");
     endButton.disabled = !data.on;
     endButton.classList.toggle("armed", armed);
-    endButton.textContent = t(armed ? "end_confirm" : "end_round");
+    endButton.classList.toggle("lg-tone-crimson", armed);
+    endButton.classList.toggle("lg-tone-amber", !armed);
+    const endKey = armed ? "end_confirm" : "end_round";
+    endButton.textContent = t(endKey);
+
     const kickAllArmed = data.connected > 0 && isArmed("kick_all");
     kickAllButton.disabled = !data.connected;
     kickAllButton.classList.toggle("armed", kickAllArmed);
-    kickAllButton.textContent = t(kickAllArmed ? "kick_all_confirm" : "kick_all");
+    kickAllButton.classList.toggle("lg-tone-crimson", kickAllArmed);
+    kickAllButton.classList.toggle("lg-tone-rose", !kickAllArmed);
+    const kickAllKey = kickAllArmed ? "kick_all_confirm" : "kick_all";
+    kickAllButton.textContent = t(kickAllKey);
   });
+</script>
+<script type="module">
+  import { attachGlassSelect } from "/assets/js/glass-select.js";
+  try {
+    const triggerEl = document.getElementById("mode-select-trigger");
+    if (triggerEl) {
+      const selectCtrl = attachGlassSelect(triggerEl, {
+        options: [
+          { value: "TCP", label: "TCP" },
+          { value: "UDP", label: "UDP" },
+        ],
+        value: currentMode,
+        onValueChange(next) {
+          if (next && next !== currentMode) {
+            currentMode = next;
+            postAction("mode", { mode: next });
+            showIsland("success", t("updated"));
+            triggerHaptic("success");
+          }
+        },
+        onOpenChange(open) {
+          modeSelectOpen = Boolean(open);
+          const box = document.getElementById("stat-mode-box");
+          if (open) {
+            if (box?.dataset.tip) savedModeTip = box.dataset.tip;
+            if (box) delete box.dataset.tip;
+            if (typeof hideNetPopover === "function") hideNetPopover();
+          } else if (box && savedModeTip) {
+            box.dataset.tip = savedModeTip;
+          }
+        },
+      });
+      if (selectCtrl) {
+        window.__syncModeSelect = (val) => selectCtrl.setValue(val);
+        selectCtrl.setValue(currentMode);
+        window.addEventListener("1a2b-theme-change", () => selectCtrl.refreshTheme());
+      }
+    }
+  } catch (_) {}
+  try {
+    const limitTrigger = document.getElementById("limit-select-trigger");
+    if (limitTrigger) {
+      const initial = buildLimitOptions(lastLimitMinutes);
+      limitSelect = attachGlassSelect(limitTrigger, {
+        options: initial,
+        value: String(lastLimitMinutes),
+        async onValueChange(next) {
+          const minutes = Number(next);
+          if (!Number.isFinite(minutes) || minutes === lastLimitMinutes) return;
+          const previous = lastLimitMinutes;
+          try {
+            await saveLimitMinutes(minutes);
+            lastLimitMinutes = minutes;
+            showIsland("success", t("saved"));
+            triggerHaptic("success");
+          } catch (err) {
+            limitSelect.setValue(String(previous));
+            showIsland("error", (err && err.message) || "Error");
+            triggerHaptic("error");
+          }
+        },
+      });
+      if (limitSelect) {
+        limitOptionsSig = initial.map((o) => o.value + ":" + o.label).join("|");
+        syncLimitSelect(lastLimitMinutes);
+        window.addEventListener("1a2b-theme-change", () => limitSelect.refreshTheme());
+      }
+    }
+  } catch (_) {}
 </script>

@@ -1,86 +1,296 @@
 <style>
-  .players { margin-top: 32px; }
-  .players h2 { margin: 0 0 12px; font-size: 16px; color: var(--muted); font-weight: 400; }
-  .players table { width: 100%; border-collapse: collapse; text-align: center; font-size: 15px; }
-  .players th { color: var(--muted); font-weight: 400; font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .players td { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .players .empty { color: var(--muted); text-align: center; padding: 24px 0; }
-  .players td { vertical-align: middle; }
-  .players .delay { font: 12px ui-monospace, Consolas, monospace; color: var(--muted); margin-top: 2px; white-space: nowrap; }
-  .players .delay span { cursor: help; }
-  .players .delay span.strong { color: var(--text); font-weight: 700; }
-  .kick { font: 700 13px var(--font); padding: 4px 12px; border: none; border-radius: 6px; background: var(--panel); color: var(--error); cursor: pointer; }
-  .kick.armed { background: var(--error); color: #ffffff; }
+  .players .col-idx { width: 54px; }
+  .players .col-num { width: 92px; }
+  .players .col-action { width: 108px; }
+  .players .player-name { font-weight: 600; white-space: nowrap; }
+  .players .player-name.is-empty { color: var(--muted); font-weight: 400; }
+  .players .status-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .players .delay { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; row-gap: 5px; }
+  .players .delay:empty { display: none; }
+  .players .delay-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+  .metric-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--lg-light-primary-border, rgba(94, 100, 118, 0.24));
+    background: var(--lg-light-primary-bg, #F5F2F6);
+    box-shadow: var(--lg-light-primary-shadow, 0 2px 6px rgba(15, 23, 42, 0.08));
+    color: var(--lg-light-primary-ink, #11161C);
+    font: 600 11px/1.3 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: border-color 120ms var(--ease-out, ease-out), background-color 120ms var(--ease-out, ease-out), color 120ms var(--ease-out, ease-out), box-shadow 120ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out);
+  }
+  .metric-chip::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+  .metric-chip.strong {
+    background: var(--lg-tint-blue-bg, #CBE0F2);
+    border-color: var(--lg-tint-blue-border, rgba(44, 78, 114, 0.42));
+    box-shadow: var(--lg-tint-blue-shadow, 0 4px 12px -4px rgba(44, 78, 114, 0.24));
+    color: var(--lg-tint-blue-ink, #0B2E52);
+    font-weight: 600;
+  }
+  .metric-chip.is-loss-warn {
+    background: var(--lg-tint-amber-bg, #E8DBC5);
+    border-color: var(--lg-tint-amber-border, rgba(118, 82, 34, 0.42));
+    box-shadow: var(--lg-tint-amber-shadow, 0 4px 12px -4px rgba(118, 82, 34, 0.24));
+    color: var(--lg-tint-amber-ink, #4A2606);
+    font-weight: 600;
+  }
+  .metric-chip.is-loss-high {
+    background: var(--lg-tint-rose-bg, #EED0D6);
+    border-color: var(--lg-tint-rose-border, rgba(124, 48, 66, 0.42));
+    box-shadow: var(--lg-tint-rose-shadow, 0 4px 12px -4px rgba(124, 48, 66, 0.24));
+    color: var(--lg-tint-rose-ink, #5E0F24);
+    font-weight: 600;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .metric-chip:hover {
+      transform: translateY(-1px);
+      filter: brightness(0.985);
+      background: var(--lg-light-primary-bg, #F5F2F6);
+      border-color: var(--lg-light-primary-border, rgba(94, 100, 118, 0.34));
+      box-shadow: var(--lg-light-primary-shadow, 0 2px 6px rgba(15, 23, 42, 0.08));
+      color: var(--lg-light-primary-ink, #11161C);
+    }
+    .metric-chip.strong:hover {
+      background: var(--lg-tint-blue-bg-hover, var(--lg-tint-blue-bg));
+      border-color: var(--lg-tint-blue-border, rgba(44, 78, 114, 0.52));
+      box-shadow: var(--lg-tint-blue-shadow, 0 4px 12px -4px rgba(44, 78, 114, 0.24));
+      color: var(--lg-tint-blue-ink, #0B2E52);
+    }
+    .metric-chip.is-loss-warn:hover {
+      background: var(--lg-tint-amber-bg-hover, var(--lg-tint-amber-bg));
+      border-color: var(--lg-tint-amber-border, rgba(118, 82, 34, 0.52));
+      box-shadow: var(--lg-tint-amber-shadow, 0 4px 12px -4px rgba(118, 82, 34, 0.24));
+      color: var(--lg-tint-amber-ink, #4A2606);
+    }
+    .metric-chip.is-loss-high:hover {
+      background: var(--lg-tint-rose-bg-hover, var(--lg-tint-rose-bg));
+      border-color: var(--lg-tint-rose-border-armed, rgba(124, 30, 52, 0.58));
+      box-shadow: var(--lg-tint-rose-shadow, 0 4px 12px -4px rgba(124, 48, 66, 0.24));
+      color: var(--lg-tint-rose-ink, #5E0F24);
+    }
+  }
+  .metric-chip:active {
+    transform: translateY(1px) scale(0.97);
+    box-shadow: var(--lg-light-primary-shadow-active, 0 1px 2px rgba(15, 23, 42, 0.08));
+    transition-duration: 70ms;
+  }
+  .metric-chip.strong:active { box-shadow: var(--lg-tint-blue-shadow-active, 0 2px 6px -2px rgba(44, 78, 114, 0.20)); }
+  .metric-chip.is-loss-warn:active { box-shadow: var(--lg-tint-amber-shadow-active, 0 2px 6px -2px rgba(118, 82, 34, 0.20)); }
+  .metric-chip.is-loss-high:active { box-shadow: var(--lg-tint-rose-shadow-active, 0 2px 6px -2px rgba(124, 48, 66, 0.20)); }
+
+  .kick {
+    --action-height: 32px;
+    height: 32px;
+    font: 600 12px/1 var(--font);
+    letter-spacing: -0.005em;
+    padding: 0 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .metric-chip { background: var(--surface, #FFFFFF); border-color: var(--border-strong, rgba(15, 23, 42, 0.34)); }
+    .metric-chip.strong { background: var(--lg-tint-blue-solid, #C8DCF0); border-color: var(--lg-tint-blue-ink, #0B2E52); }
+    .metric-chip.is-loss-warn { background: var(--lg-tint-amber-solid, #EBD9BA); border-color: var(--lg-tint-amber-ink, #4A2606); }
+    .metric-chip.is-loss-high { background: var(--lg-tint-rose-solid, #EAC7CE); border-color: var(--lg-tint-rose-ink, #5E0F24); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .metric-chip, .metric-chip:hover, .metric-chip:active, .kick { transition: none; transform: none; }
+  }
 </style>
-<section class="players">
-  <h2 data-i18n="tab_players"></h2>
-  <table>
-    <thead><tr><th data-i18n="players_order"></th><th data-i18n="col_name"></th><th data-i18n="players_number"></th><th data-i18n="status"></th><th></th></tr></thead>
-    <tbody id="player-rows"></tbody>
-  </table>
-  <div class="empty" id="players-empty" data-i18n="players_empty"></div>
+<section class="panel-card players">
+  <div class="panel-head">
+    <div class="panel-title-wrap">
+      <h2 data-i18n="tab_players"></h2>
+      <span class="count-badge" id="players-count">0</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="panel-table">
+      <thead>
+        <tr>
+          <th class="col-center col-idx" data-i18n="players_order"></th>
+          <th class="col-left" data-i18n="col_name"></th>
+          <th class="col-center col-num" data-i18n="players_number"></th>
+          <th class="col-left" data-i18n="status"></th>
+          <th class="col-right col-action"></th>
+        </tr>
+      </thead>
+      <tbody id="player-rows"></tbody>
+    </table>
+  </div>
+  <div class="panel-empty" id="players-empty" data-i18n="players_empty"></div>
 </section>
 <script>
   const PLAYER_STATUS = __PLAYER_STATUS__;
+  const playerRowsEl = document.getElementById("player-rows");
   let shownPlayers = "";
+  const lastPlayerStatuses = new Map();
 
   function kickButton(player) {
     const key = "kick:" + player.id;
+    const armed = isArmed(key);
     const button = document.createElement("button");
-    button.className = "kick" + (isArmed(key) ? " armed" : "");
-    button.textContent = t(isArmed(key) ? "kick_confirm" : "kick");
-    button.addEventListener("click", () => confirmTap(key, () => postAction("kick", { id: player.id })));
+    button.type = "button";
+    button.className = "kick lg-glass-btn " + (armed ? "armed lg-tone-crimson" : "lg-tone-rose");
+    const labelKey = armed ? "kick_confirm" : "kick";
+    button.textContent = t(labelKey);
+    button.addEventListener("click", () => confirmTap(key, () => postAction("kick", { id: player.id }), {
+      onArm: () => {
+        showIsland("warning", t("kick_confirm"));
+        animatePop(button);
+        triggerHaptic("warning");
+      },
+      onConfirm: () => {
+        showIsland("success", t("kick"));
+        triggerHaptic("success");
+      },
+    }));
     return button;
   }
 
-  // 每個開啟的變數一小段數字 滑鼠移上去由 title 顯示「變數名稱 = 值」
-  function delayLine(delay) {
-    const div = document.createElement("div");
-    for (const item of delay.items) {
-      const span = document.createElement("span");
-      span.title = item.tip;
-      span.textContent = item.text;
-      if (item.strong) span.className = "strong";
-      span.style.marginRight = (item.gap ? 18 : 9) + "px";
-      div.appendChild(span);
+  function metricChipClass(item) {
+    if (item.strong) return "metric-chip strong";
+    if (item.key === "ch1_p67_loss") {
+      const pct = parseFloat(item.text);
+      if (pct >= 10) return "metric-chip is-loss-high";
+      if (pct > 0) return "metric-chip is-loss-warn";
     }
-    return div;
+    return "metric-chip";
+  }
+
+  function renderDelayChips(container, player) {
+    if (!player.delay || !player.delay.items || !player.delay.items.length) {
+      container.replaceChildren();
+      return;
+    }
+    const items = player.delay.items;
+    const existing = container.querySelectorAll(".metric-chip");
+    // In-place update preserves hover/focus/popover bindings between 1s polls
+    if (existing.length === items.length && items.every((item, idx) => existing[idx].dataset.popKey === "p-" + player.id + "-" + (item.key || idx))) {
+      for (let i = 0; i < items.length; i++) {
+        const chip = existing[i];
+        const item = items[i];
+        chip.className = metricChipClass(item);
+        chip.textContent = item.text;
+        chip.dataset.tip = item.tip;
+        chip.setAttribute("aria-label", item.tip);
+      }
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    let group = document.createElement("span");
+    group.className = "delay-group";
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = metricChipClass(item);
+      chip.textContent = item.text;
+      chip.dataset.popKey = "p-" + player.id + "-" + (item.key || i);
+      chip.dataset.tip = item.tip;
+      chip.setAttribute("aria-label", item.tip);
+      attachNetPopover(chip, { toggleOnClick: true });
+      group.appendChild(chip);
+      if (item.gap && i < items.length - 1) {
+        frag.appendChild(group);
+        group = document.createElement("span");
+        group.className = "delay-group";
+      }
+    }
+    if (group.childNodes.length) frag.appendChild(group);
+    container.replaceChildren(frag);
   }
 
   function playerRow(player, index) {
     const row = document.createElement("tr");
-    const number = player.number ? t("number_short", { number: player.number }) : "—";
-    for (const value of [index + 1, player.name || "—", number, PLAYER_STATUS[lang][player.status]]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.appendChild(cell);
-    }
-    // 延遲與掉封包放在狀態那一格 狀態文字的下面
+    row.dataset.flipKey = String(player.id);
+
+    const idxCell = document.createElement("td");
+    idxCell.className = "col-center num-cell";
+    idxCell.style.color = "var(--muted)";
+    idxCell.textContent = index + 1;
+
+    const nameCell = document.createElement("td");
+    nameCell.className = "col-left player-name" + (player.name ? "" : " is-empty");
+    nameCell.textContent = player.name || "—";
+
+    const numCell = document.createElement("td");
+    numCell.className = "col-center num-cell";
+    numCell.textContent = player.number ? t("number_short", { number: player.number }) : "—";
+
+    const statusCell = document.createElement("td");
+    statusCell.className = "col-left";
+    const stack = document.createElement("div");
+    stack.className = "status-stack";
+    const pill = document.createElement("span");
+    pill.className = "status-pill s-" + player.status;
+    pill.textContent = PLAYER_STATUS[lang][player.status] || player.status;
     const delay = document.createElement("div");
     delay.className = "delay";
     delay.dataset.id = player.id;
-    row.children[3].appendChild(delay);
-    const cell = document.createElement("td");
-    cell.appendChild(kickButton(player));
-    row.appendChild(cell);
+    stack.append(pill, delay);
+    statusCell.appendChild(stack);
+
+    const actionCell = document.createElement("td");
+    actionCell.className = "col-right";
+    actionCell.appendChild(kickButton(player));
+
+    row.append(idxCell, nameCell, numCell, statusCell, actionCell);
     return row;
   }
 
-  // 資料沒變就不重畫 避免輪詢把按鈕換掉而吃掉點擊
-  // 延遲每次輪詢都會變 所以不放進重畫的判斷 只原地更新文字
+  // Keep shownPlayers key guard so 1s polling never eats kick clicks
+  // Update telemetry chips in place so live popovers stay smoothly anchored
   renderers.push((data) => {
     const rows = data.players.map(({ delay, ...player }) => player);
     const key = lang + JSON.stringify(rows) + Object.keys(armedUntil).filter(isArmed).join();
     if (key !== shownPlayers) {
+      const isInitial = shownPlayers === "";
       shownPlayers = key;
-      document.getElementById("player-rows").replaceChildren(...data.players.map(playerRow));
-      document.getElementById("players-empty").style.display = data.players.length ? "none" : "block";
+      const update = () => {
+        playerRowsEl.replaceChildren(...data.players.map(playerRow));
+        document.getElementById("players-count").textContent = data.players.length;
+        document.getElementById("players-empty").style.display = data.players.length ? "none" : "block";
+      };
+      if (isInitial) {
+        update();
+      } else {
+        runFlip(playerRowsEl, (el) => el.dataset.flipKey, update);
+      }
+      const liveIds = new Set();
+      for (const player of data.players) {
+        liveIds.add(player.id);
+        const prevStatus = lastPlayerStatuses.get(player.id);
+        if (prevStatus !== undefined && prevStatus !== player.status) {
+          const pill = playerRowsEl.querySelector('[data-flip-key="' + CSS.escape(String(player.id)) + '"] .status-pill');
+          if (pill) animatePop(pill, 1.1);
+        }
+        lastPlayerStatuses.set(player.id, player.status);
+      }
+      for (const id of lastPlayerStatuses.keys()) {
+        if (!liveIds.has(id)) lastPlayerStatuses.delete(id);
+      }
     }
     for (const player of data.players) {
-      const cell = document.querySelector('.delay[data-id="' + player.id + '"]');
-      if (!cell) continue;
-      if (!player.delay) { cell.textContent = ""; continue; }
-      cell.replaceChildren(delayLine(player.delay));
+      const container = document.querySelector('.delay[data-id="' + player.id + '"]');
+      if (!container) continue;
+      renderDelayChips(container, player);
     }
   });
 </script>

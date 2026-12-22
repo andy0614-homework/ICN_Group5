@@ -1,35 +1,142 @@
 <style>
-  .board { margin-top: 32px; }
-  .board .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .board h2 { margin: 0; font-size: 16px; color: var(--muted); font-weight: 400; }
-  .board table { width: 100%; border-collapse: collapse; text-align: center; font-size: 15px; }
-  .board th { color: var(--muted); font-weight: 400; font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .board td { padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .board .empty { color: var(--muted); text-align: center; padding: 24px 0; }
+  .board .col-place { width: 52px; }
+  .board .col-stat { width: 66px; }
+  .board .panel-head { gap: 10px; }
+  .board #clear-board {
+    --action-height: 36px;
+    height: 36px;
+    padding: 0 18px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .board .board-name { font-weight: 600; white-space: nowrap; }
+  .rank-medal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font: 600 12px/1 var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .rank-medal.is-1 {
+    background: var(--lg-tint-amber-bg, #E8DBC5);
+    color: var(--lg-tint-amber-ink, #4A2606);
+    border: 1px solid var(--lg-tint-amber-border, rgba(118, 82, 34, 0.42));
+    box-shadow: var(--lg-tint-amber-shadow, none);
+  }
+  .rank-medal.is-2 {
+    background: var(--lg-light-primary-bg, #F5F2F6);
+    color: var(--lg-light-primary-ink, #11161C);
+    border: 1px solid var(--lg-light-primary-border, rgba(94, 100, 118, 0.28));
+    box-shadow: var(--lg-light-primary-shadow, none);
+  }
+  .rank-medal.is-3 {
+    background: linear-gradient(180deg, rgba(212, 184, 166, 0.78) 0%, rgba(220, 194, 174, 0.72) 44%, rgba(238, 214, 196, 0.88) 84%, rgba(246, 226, 210, 0.94) 100%);
+    color: #5C250B;
+    border: 1px solid rgba(124, 68, 42, 0.40);
+    box-shadow:
+      inset 0 2px 1.5px rgba(255, 255, 255, 0.90),
+      inset 0 -2px 2.5px rgba(248, 228, 212, 0.90),
+      inset 2px 0 3px rgba(255, 255, 255, 0.48),
+      inset -2px 0 3px rgba(255, 255, 255, 0.48),
+      inset 0 4px 8px rgba(92, 54, 34, 0.14),
+      0 6px 14px -6px rgba(124, 68, 42, 0.28);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .rank-medal.is-1 {
+      background: var(--lg-tint-amber-solid, #EBD9BA);
+      border-color: var(--lg-tint-amber-ink, #4A2606);
+    }
+    .rank-medal.is-2 {
+      background: var(--surface, #FFFFFF);
+      border-color: var(--border-strong, rgba(15, 23, 42, 0.34));
+    }
+    .rank-medal.is-3 {
+      background: #EED5C4;
+      border-color: #5C250B;
+    }
+  }
 </style>
-<section class="board">
-  <div class="head">
-    <h2 data-i18n="board_title"></h2>
-    <button class="danger" id="clear-board"></button>
+<section class="panel-card board">
+  <div class="panel-head">
+    <div class="panel-title-wrap">
+      <h2 data-i18n="board_title"></h2>
+      <span class="count-badge" id="board-count">0</span>
+    </div>
+    <button type="button" class="danger lg-glass-btn lg-tone-rose" id="clear-board"></button>
   </div>
-  <table>
-    <thead><tr><th data-i18n="board_place"></th><th data-i18n="col_name"></th><th data-i18n="board_solved_col"></th><th data-i18n="board_played_col"></th><th data-i18n="board_average_col"></th><th data-i18n="board_best_col"></th></tr></thead>
-    <tbody id="board-rows"></tbody>
-  </table>
-  <div class="empty" id="board-empty" data-i18n="board_empty"></div>
+  <div class="table-wrap">
+    <table class="panel-table">
+      <thead>
+        <tr>
+          <th class="col-center col-place" data-i18n="board_place"></th>
+          <th class="col-left" data-i18n="col_name"></th>
+          <th class="col-right col-stat" data-i18n="board_solved_col"></th>
+          <th class="col-right col-stat" data-i18n="board_played_col"></th>
+          <th class="col-right col-stat" data-i18n="board_average_col"></th>
+          <th class="col-right col-stat" data-i18n="board_best_col"></th>
+        </tr>
+      </thead>
+      <tbody id="board-rows"></tbody>
+    </table>
+  </div>
+  <div class="panel-empty" id="board-empty" data-i18n="board_empty"></div>
 </section>
 <script>
   const clearButton = document.getElementById("clear-board");
-  clearButton.addEventListener("click", () => confirmTap("clear", () => postAction("leaderboard/clear")));
+  const boardRowsEl = document.getElementById("board-rows");
+  clearButton.addEventListener("click", () => confirmTap("clear", () => postAction("leaderboard/clear"), {
+    onArm: () => {
+      showIsland("warning", t("board_clear_confirm"));
+      animatePop(clearButton);
+      triggerHaptic("warning");
+    },
+    onConfirm: () => {
+      showIsland("success", t("board_clear"));
+      triggerHaptic("success");
+    },
+  }));
   let shownBoard = "";
 
   function boardRow(row) {
     const tr = document.createElement("tr");
-    for (const value of [row.place, row.name, row.solved, row.played, row.solved ? row.average : "—", row.best || "—"]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      tr.appendChild(cell);
-    }
+    tr.dataset.flipKey = row.name;
+
+    const placeCell = document.createElement("td");
+    placeCell.className = "col-center";
+    const medal = document.createElement("span");
+    medal.className = "rank-medal" + (row.place >= 1 && row.place <= 3 ? " is-" + row.place : "");
+    medal.textContent = row.place;
+    placeCell.appendChild(medal);
+
+    const nameCell = document.createElement("td");
+    nameCell.className = "col-left board-name";
+    nameCell.textContent = row.name;
+
+    const solvedCell = document.createElement("td");
+    solvedCell.className = "col-right num-cell";
+    solvedCell.style.fontWeight = "700";
+    solvedCell.textContent = row.solved;
+
+    const playedCell = document.createElement("td");
+    playedCell.className = "col-right num-cell";
+    playedCell.textContent = row.played;
+
+    const avgCell = document.createElement("td");
+    avgCell.className = "col-right num-cell";
+    avgCell.textContent = row.solved ? row.average : "—";
+
+    const bestCell = document.createElement("td");
+    bestCell.className = "col-right num-cell";
+    bestCell.textContent = row.best || "—";
+
+    tr.append(placeCell, nameCell, solvedCell, playedCell, avgCell, bestCell);
     return tr;
   }
 
@@ -37,11 +144,23 @@
     const armed = isArmed("clear");
     clearButton.disabled = !data.leaderboard.length;
     clearButton.classList.toggle("armed", armed);
-    clearButton.textContent = t(armed ? "board_clear_confirm" : "board_clear");
+    clearButton.classList.toggle("lg-tone-crimson", armed);
+    clearButton.classList.toggle("lg-tone-rose", !armed);
+    const clearKey = armed ? "board_clear_confirm" : "board_clear";
+    clearButton.textContent = t(clearKey);
     const key = JSON.stringify(data.leaderboard);
     if (key === shownBoard) return;
+    const isInitial = shownBoard === "";
     shownBoard = key;
-    document.getElementById("board-rows").replaceChildren(...data.leaderboard.map(boardRow));
-    document.getElementById("board-empty").style.display = data.leaderboard.length ? "none" : "block";
+    const update = () => {
+      boardRowsEl.replaceChildren(...data.leaderboard.map(boardRow));
+      document.getElementById("board-count").textContent = data.leaderboard.length;
+      document.getElementById("board-empty").style.display = data.leaderboard.length ? "none" : "block";
+    };
+    if (isInitial) {
+      update();
+    } else {
+      runFlip(boardRowsEl, (el) => el.dataset.flipKey, update);
+    }
   });
 </script>

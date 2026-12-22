@@ -1,40 +1,152 @@
 <style>
-  .qr-panel { display: flex; flex-direction: column; align-items: center; gap: 16px; }
-  .qr-panel .qr { width: min(360px, 88vw); aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #ffffff; }
-  .qr-panel .qr img { width: 100%; height: 100%; display: block; }
-  .qr-panel form { max-width: 320px; }
-  .qr-panel .target { font-size: 18px; font-weight: 700; word-break: break-all; text-align: center; }
-  .qr-panel .hint { color: var(--muted); font-size: 12px; text-align: center; }
-  .qr-panel form { display: flex; gap: 8px; width: 100%; }
-  .qr-panel input { flex: 1; min-width: 0; font: 15px var(--font); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-  .qr-panel button { font: 700 15px var(--font); padding: 8px 14px; border: none; border-radius: 8px; background: var(--box); color: var(--box-text); cursor: pointer; }
+  .qr-panel {
+    position: sticky;
+    top: 24px;
+    background: var(--lg-plane-bg, var(--lg-shell-bg, rgba(255, 253, 248, 0.84)));
+    backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    -webkit-backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    border: 1px solid var(--lg-plane-border, var(--lg-shell-border, rgba(255, 255, 255, 0.90)));
+    border-radius: 24px;
+    padding: 14px;
+    box-shadow: var(--lg-plane-shadow, 0 0 0 0.5px var(--lg-shell-outer-line, rgba(15, 23, 42, 0.12)), var(--lg-shell-shadow, var(--shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -10px rgba(15, 23, 42, 0.10))));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .qr-panel > *,
+  .qr-panel input,
+  .qr-panel button {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .qr-bezel {
+    width: 100%;
+    max-width: 300px;
+    aspect-ratio: 1;
+    padding: 12px;
+    border-radius: 20px;
+    background: #FFFFFF;
+    border: 1px solid var(--lg-trough-border, rgba(15, 23, 42, 0.08));
+    box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.9), 0 0 0 1px var(--lg-plane-border, rgba(255, 255, 255, 0.9)), 0 10px 26px -12px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+  }
+  .qr-bezel img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 6px;
+    transition: opacity 220ms var(--ease-out, ease-out), filter 220ms var(--ease-out, ease-out);
+  }
+  .qr-bezel img.is-loading { opacity: 0.4; filter: blur(3px); }
+  .qr-panel .target {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: var(--lg-trough-bg, var(--panel));
+    border: 1px solid var(--lg-trough-border, var(--border-subtle, var(--line)));
+    box-shadow: var(--lg-trough-shadow, inset 0 2px 5px rgba(15, 23, 42, 0.075), inset 0 -1px 0 rgba(255, 255, 255, 0.88));
+    font: 700 13px/1.45 var(--font-mono);
+    color: var(--text);
+    word-break: break-all;
+    text-align: center;
+  }
+  .qr-divider {
+    width: 100%;
+    height: 1px;
+    background: var(--lg-quiet-border, var(--border-subtle, var(--line)));
+  }
+  .qr-panel form {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+  .qr-panel input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    font: 11.5px var(--font-mono);
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid var(--lg-trough-border, var(--line));
+    background: var(--lg-trough-bg, var(--surface, #FFFFFF));
+    box-shadow: var(--lg-trough-shadow, inset 0 1px 2px rgba(0, 0, 0, 0.06));
+    color: var(--text);
+    transition: border-color 140ms var(--ease-out, ease-out), box-shadow 140ms var(--ease-out, ease-out);
+  }
+  .qr-panel input::placeholder { font-family: var(--font); font-size: 11px; color: var(--muted); opacity: 0.82; }
+  .qr-panel input:focus, .qr-panel input:focus-visible {
+    outline: none;
+    border-color: var(--player);
+    box-shadow: var(--lg-trough-focus, 0 0 0 3px rgba(14, 116, 194, 0.16));
+  }
+  .qr-panel button {
+    --action-height: 40px;
+    height: 40px;
+    font: 600 13px/1 var(--font);
+    letter-spacing: -0.005em;
+    padding: 0 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    .qr-panel {
+      background: var(--surface, #FFFFFF);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+  @media (max-width: 960px) {
+    .qr-panel { position: static; }
+    .qr-bezel { max-width: 240px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .qr-bezel img, .qr-panel input, .qr-panel button { transition: none; transform: none; }
+  }
 </style>
 <aside class="qr-panel">
-  <div class="qr"><img id="qr-image" alt="QR code"></div>
+  <div class="qr-bezel"><img id="qr-image" alt="QR code"></div>
   <div class="target" id="qr-target"></div>
-  <div class="hint" data-i18n="qr_hint"></div>
+  <div class="qr-divider" aria-hidden="true"></div>
   <form id="qr-form">
     <input id="qr-input" data-i18n-placeholder="qr_placeholder" autocomplete="off">
-    <button type="submit" data-i18n="update"></button>
+    <button type="submit" class="lg-glass-btn lg-tone-teal" data-i18n="update"></button>
   </form>
 </aside>
 <script>
   let qrTarget = "";
+  const qrImageEl = document.getElementById("qr-image");
+  const qrTargetEl = document.getElementById("qr-target");
+  qrImageEl.addEventListener("load", () => qrImageEl.classList.remove("is-loading"));
+  qrImageEl.addEventListener("error", () => qrImageEl.classList.remove("is-loading"));
   document.getElementById("qr-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const input = document.getElementById("qr-input");
     const button = event.target.querySelector("button");
     const target = input.value.trim();
-    if (!target) return shake(button);
+    if (!target) {
+      shake(button);
+      showIsland("error", t("qr_placeholder"));
+      triggerHaptic("error");
+      return;
+    }
     await fetch(api("target"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target }) });
     input.value = "";
     flashText(button, "updated");
+    showIsland("success", t("updated"));
+    triggerHaptic("success");
     poll();
   });
   renderers.push((data) => {
-    document.getElementById("qr-target").textContent = data.target;
     if (data.target === qrTarget) return;
+    const isInitial = qrTarget === "";
     qrTarget = data.target;
-    document.getElementById("qr-image").src = api("qr.svg", "t=" + encodeURIComponent(data.target));
+    qrTargetEl.textContent = data.target;
+    if (!isInitial) {
+      animateRoll(qrTargetEl);
+      if (!prefersReducedMotion()) qrImageEl.classList.add("is-loading");
+    }
+    qrImageEl.src = api("qr.svg", "t=" + encodeURIComponent(data.target));
   });
 </script>

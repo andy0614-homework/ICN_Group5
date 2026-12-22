@@ -23,6 +23,9 @@ def test_rules_body_fills_in_the_digit_count():
 def test_player_page_has_rules_dialog_and_help_buttons():
     page = build_page()
     assert 'id="rules"' in page and 'id="rules-body"' in page
-    assert page.count('data-rules="open"') == 4
+    for view in ("connect", "lobby", "game"):
+        view_start = page.index(f'id="{view}-view"')
+        header_end = page.index('<div class="hero">' if view != "game" else '<div class="playing-viewport"', view_start)
+        assert page[view_start:header_end].count('data-rules="open"') == 1
     assert "__ICON_" not in page and "__SHADE__" not in page
     assert re.search(r"--shade: #[0-9a-fA-F]{6,8};", page)

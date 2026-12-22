@@ -18,7 +18,7 @@ from output.labels import header_labels
 
 TEMPLATE = Path(__file__).with_name("page.html")
 SHARED = Path(__file__).with_name("shared.html")
-ICON_NAMES = ("x", "play", "log-in", "keyboard", "notebook-text", "send", "circle-help")
+ICON_NAMES = ("x", "keyboard", "notebook-text", "circle-help")
 COLORS = ("BG", "PANEL", "LINE", "TEXT", "MUTED", "BOX", "BOX_DISABLED", "BOX_TEXT", "KEY", "PLAYER", "ACCENT", "MAYBE",
           "EXCLUDED", "WARN", "ERROR", "OUTER", "SHADE")
 MS_PER_SECOND = 1000

@@ -1,35 +1,81 @@
 <style>
-  .rank table { width: 100%; border-collapse: collapse; text-align: center; font-size: 16px; }
-  .rank th { color: var(--muted); font-weight: 400; font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  .rank td { padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .rank tr.won td { color: var(--accent); }
+  .rank tr.won td:first-child { box-shadow: inset 3px 0 0 var(--lg-tint-green-ink, #0E351A); font-weight: 700; color: var(--lg-tint-green-ink, #0E351A); }
+  .rank tr.won .rank-name { font-weight: 700; white-space: nowrap; }
   .rank tr.left td { color: var(--muted); }
-  .rank .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .rank .rank-order-col { width: 64px; }
+  .rank .rank-guess-col { width: 76px; }
+  .rank .rank-status-col { width: 108px; }
+  .rank .rank-name { white-space: nowrap; }
 </style>
-<section class="rank">
-  <table>
-    <thead><tr><th data-i18n="rank_order"></th><th data-i18n="rank_player"></th><th data-i18n="rank_guesses"></th><th data-i18n="status"></th></tr></thead>
-    <tbody id="rank-rows"></tbody>
-  </table>
-  <div class="empty" id="rank-empty" data-i18n="rank_empty"></div>
+<section class="panel-card rank">
+  <div class="panel-head">
+    <div class="panel-title-wrap">
+      <h2 data-i18n="rank_title"></h2>
+      <span class="count-badge" id="rank-count">0</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="panel-table">
+      <thead>
+        <tr>
+          <th class="col-center rank-order-col" data-i18n="rank_order"></th>
+          <th class="col-left" data-i18n="rank_player"></th>
+          <th class="col-right rank-guess-col" data-i18n="rank_guesses"></th>
+          <th class="col-right rank-status-col" data-i18n="status"></th>
+        </tr>
+      </thead>
+      <tbody id="rank-rows"></tbody>
+    </table>
+  </div>
+  <div class="panel-empty" id="rank-empty" data-i18n="rank_empty"></div>
 </section>
 <script>
   const STATUS = __STATUS__;
+  const rankRowsEl = document.getElementById("rank-rows");
+  let shownRank = "";
 
   function rankRow(player) {
     const row = document.createElement("tr");
+    row.dataset.flipKey = String(player.number || player.name || "");
     if (player.order) row.className = "won";
     else if (player.status === "left") row.className = "left";
-    const who = player.name ? t("rank_who", { name: player.name, number: player.number }) : t("number_short", { number: player.number });
-    for (const value of [player.order || "—", who, player.guesses, STATUS[lang][player.status]]) {
-      const cell = document.createElement("td");
-      cell.textContent = value;
-      row.appendChild(cell);
-    }
+
+    const orderCell = document.createElement("td");
+    orderCell.className = "col-center num-cell";
+    orderCell.textContent = player.order || "—";
+
+    const whoCell = document.createElement("td");
+    whoCell.className = "col-left rank-name";
+    whoCell.textContent = player.name ? t("rank_who", { name: player.name, number: player.number }) : t("number_short", { number: player.number });
+
+    const guessCell = document.createElement("td");
+    guessCell.className = "col-right num-cell";
+    guessCell.textContent = player.guesses;
+
+    const statusCell = document.createElement("td");
+    statusCell.className = "col-right";
+    const pill = document.createElement("span");
+    pill.className = "status-pill s-" + player.status;
+    pill.textContent = STATUS[lang][player.status] || player.status;
+    statusCell.appendChild(pill);
+
+    row.append(orderCell, whoCell, guessCell, statusCell);
     return row;
   }
   renderers.push((data) => {
-    document.getElementById("rank-rows").replaceChildren(...data.rank.map(rankRow));
-    document.getElementById("rank-empty").style.display = data.rank.length ? "none" : "block";
+    const key = lang + JSON.stringify(data.rank);
+    if (key === shownRank) return;
+    const isInitial = shownRank === "";
+    shownRank = key;
+    const update = () => {
+      rankRowsEl.replaceChildren(...data.rank.map(rankRow));
+      document.getElementById("rank-count").textContent = data.rank.length;
+      document.getElementById("rank-empty").style.display = data.rank.length ? "none" : "block";
+    };
+    if (isInitial) {
+      update();
+    } else {
+      runFlip(rankRowsEl, (el) => el.dataset.flipKey, update);
+    }
   });
 </script>

@@ -6,29 +6,291 @@
 <title>1A2B Monitor</title>
 <link rel="icon" type="image/png" href="__FAVICON__">
 <style>
-  @font-face { font-family: "Noto Sans TC"; src: local("Noto Sans TC"), url("/assets/fonts/NotoSansTC-VF.ttf"); font-weight: 100 900; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: __BG__; color: __TEXT__; font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
-  form { width: min(92vw, 380px); background: __PANEL__; border-radius: 16px; padding: 28px; display: grid; gap: 14px; }
-  h1 { margin: 0; font-size: 24px; }
-  p { margin: 0; color: __MUTED__; font-size: 14px; line-height: 1.6; }
-  .error { color: __ERROR__; }
-  input { height: 44px; border: 1px solid __LINE__; border-radius: 10px; background: __BG__; color: __TEXT__; padding: 0 12px; font-size: 15px; font-family: inherit; }
-  button { height: 48px; border: none; border-radius: 10px; background: __BOX__; color: __BOX_TEXT__; font-size: 17px; font-weight: 700; font-family: inherit; cursor: pointer; }
+  html, body {
+    text-rendering: optimizeLegibility;
+    font-kerning: normal;
+  }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px 16px;
+    display: grid;
+    place-items: center;
+    background: var(--lg-canvas-bg, var(--outer, __OUTER__));
+    background-attachment: fixed;
+    color: var(--text, __TEXT__);
+    font-family: var(--font, "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif);
+    -webkit-font-smoothing: antialiased;
+  }
+  .top-controls {
+    position: fixed;
+    top: 18px;
+    right: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow: visible;
+    z-index: 10;
+  }
+  .lang-btn,
+  .theme-btn,
+  .lang-btn.lg-tactile,
+  .theme-btn.lg-tactile {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--lg-light-primary-border, rgba(94, 100, 118, 0.24));
+    border-radius: 999px;
+    background: var(--lg-light-primary-bg, #F5F2F6);
+    color: var(--lg-light-primary-ink, #11161C);
+    font: 600 13px/1 var(--font, "Noto Sans TC", sans-serif);
+    letter-spacing: -0.005em;
+    padding: 8px 15px;
+    cursor: pointer;
+    box-shadow: var(--lg-light-primary-shadow, 0 2px 6px rgba(15, 23, 42, 0.08));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: border-color 140ms var(--ease-out, ease-out), background-color 140ms var(--ease-out, ease-out), box-shadow 140ms var(--ease-out, ease-out), transform 120ms var(--ease-out, ease-out);
+  }
+  .lang-btn svg,
+  .theme-btn svg { width: 15px; height: 15px; color: var(--muted, __MUTED__); flex-shrink: 0; }
+  @media (hover: hover) and (pointer: fine) {
+    .lang-btn:hover,
+    .theme-btn:hover,
+    .lang-btn.lg-tactile:hover,
+    .theme-btn.lg-tactile:hover {
+      background: var(--lg-light-primary-bg, #F5F2F6);
+      border-color: var(--lg-light-primary-border, rgba(94, 100, 118, 0.34));
+      box-shadow: var(--lg-light-primary-shadow, 0 2px 6px rgba(15, 23, 42, 0.08));
+      filter: brightness(0.985);
+    }
+  }
+  .lang-btn:active,
+  .theme-btn:active { box-shadow: var(--lg-light-primary-shadow-active, 0 1px 2px rgba(15, 23, 42, 0.08)); }
+  .auth-card {
+    width: min(92vw, 408px);
+    background: var(--lg-plane-bg, var(--lg-shell-bg, rgba(255, 253, 248, 0.84)));
+    backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    -webkit-backdrop-filter: var(--lg-plane-blur, var(--lg-shell-blur, blur(18px) saturate(165%)));
+    border: 1px solid var(--lg-plane-border, var(--lg-shell-border, rgba(255, 255, 255, 0.90)));
+    border-radius: 28px;
+    padding: 30px 28px;
+    box-shadow: var(--lg-plane-shadow, 0 0 0 0.5px var(--lg-shell-outer-line, rgba(15, 23, 42, 0.12)), var(--lg-shell-shadow, var(--shadow-card, 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -12px rgba(15, 23, 42, 0.12))));
+    display: grid;
+    gap: 16px;
+    overflow: visible;
+    animation: auth-card-in 420ms var(--ease-lg-liquid-unfold, var(--ease-out, ease-out)) both;
+  }
+  .auth-card > * {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  @keyframes auth-card-in {
+    from { opacity: 0; transform: translateY(10px) scale(0.95); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .auth-card.has-error { animation: none; opacity: 1; }
+  .auth-card[data-state="error"],
+  .auth-card.has-error[data-state="error"] {
+    opacity: 1;
+    animation: button-shake 240ms var(--ease-out, ease-out);
+  }
+  .brand-row { display: flex; align-items: center; gap: 14px; }
+  .brand-svg { width: 44px; height: 44px; flex-shrink: 0; display: block; }
+  h1 {
+    margin: 0;
+    font-size: var(--type-title, 24px);
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    color: var(--text, __TEXT__);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.52);
+  }
+  .subtitle {
+    margin: 0;
+    color: var(--muted, __MUTED__);
+    font-size: var(--type-body, 14px);
+    letter-spacing: -0.005em;
+    line-height: 1.55;
+  }
+  .error {
+    margin: 0;
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: var(--lg-tint-rose-bg, #EED0D6);
+    border: 1px solid var(--lg-tint-rose-border, rgba(124, 48, 66, 0.42));
+    box-shadow: var(--lg-tint-rose-shadow, none);
+    color: var(--lg-tint-rose-ink, #5E0F24);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    text-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.36);
+    line-height: 1.4;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .error:empty { display: none; }
+  .error-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: var(--lg-tint-rose-ink, #5E0F24);
+  }
+  .error-icon .err-stroke {
+    stroke-dasharray: 16;
+    stroke-dashoffset: 16;
+    animation: lgIslandUnitDraw 260ms var(--ease-out, ease-out) forwards;
+  }
+  .error-icon .err-stroke-b { animation-delay: 90ms; }
+  input {
+    width: 100%;
+    height: 46px;
+    border: 1px solid var(--lg-trough-border, var(--line, __LINE__));
+    border-radius: 999px;
+    background: var(--lg-trough-bg, var(--surface, #FFFFFF));
+    box-shadow: var(--lg-trough-shadow, inset 0 1px 2px rgba(0, 0, 0, 0.06));
+    color: var(--text, __TEXT__);
+    padding: 0 18px;
+    font: 500 15px var(--font-mono, ui-monospace, Consolas, monospace);
+    transition: border-color 140ms var(--ease-out, ease-out), box-shadow 140ms var(--ease-out, ease-out);
+  }
+  .auth-card input:focus, .auth-card input:focus-visible {
+    outline: none;
+    border-color: var(--player, __PLAYER__);
+    box-shadow: var(--lg-trough-focus, 0 0 0 3px rgba(14, 116, 194, 0.16));
+  }
+  .submit-btn {
+    width: 100%;
+    --action-height: 48px;
+    height: 48px;
+    border-radius: 999px;
+    font: 600 16px/1 var(--font, "Noto Sans TC", sans-serif);
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    h1, .error {
+      text-shadow: none;
+    }
+    .auth-card {
+      background: var(--surface, #FFFFFF);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+    .lang-btn,
+    .theme-btn {
+      background: var(--surface, #FFFFFF);
+      border-color: var(--border-strong, rgba(15, 23, 42, 0.34));
+    }
+    .error {
+      background: var(--lg-tint-rose-solid, #EAC7CE);
+      border-color: var(--lg-tint-rose-ink, #5E0F24);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lang-btn, .theme-btn, input, .submit-btn { transition: none; transform: none; }
+    .auth-card, .auth-card[data-state="error"], .auth-card.has-error[data-state="error"] { animation: none; }
+    .error-icon .err-stroke { animation: none; stroke-dashoffset: 0; }
+  }
 </style>
 __SHARED__
 </head>
 <body>
-<form method="post" action="/monitor/login">
-  <h1>1A2B Monitor</h1>
-  <p data-i18n="login_prompt"></p>
+<div class="top-controls">
+  <button type="button" class="theme-btn lg-tactile" id="theme-btn" data-theme-toggle></button>
+  <button type="button" class="lang-btn lg-tactile" id="lang-btn" data-i18n="lang_toggle"></button>
+</div>
+<form class="auth-card" method="post" action="/monitor/login">
+  <div class="brand-row">
+    <svg class="brand-svg" viewBox="0 0 44 44" aria-hidden="true">
+      <rect x="2" y="2" width="18" height="18" rx="4.5" fill="var(--player)"/>
+      <text x="11" y="15.2" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="var(--surface)">1</text>
+      <rect x="24" y="2" width="18" height="18" rx="4.5" fill="var(--lg-tint-green-ink, #0E351A)"/>
+      <text x="33" y="15.2" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="var(--surface)">A</text>
+      <rect x="2" y="24" width="18" height="18" rx="4.5" fill="var(--surface)" stroke="var(--border-strong, var(--line))" stroke-width="1"/>
+      <text x="11" y="37.2" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="var(--text)">2</text>
+      <rect x="24" y="24" width="18" height="18" rx="4.5" fill="var(--text)"/>
+      <text x="33" y="37.2" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12" font-weight="700" fill="var(--surface)">B</text>
+    </svg>
+    <h1>1A2B Monitor</h1>
+  </div>
+  <p class="subtitle" data-i18n="login_prompt"></p>
   <p class="error" data-i18n="__MESSAGE__"></p>
   <input type="password" name="token" autocomplete="current-password" autofocus required>
-  <button type="submit" data-i18n="login"></button>
+  <button type="submit" class="submit-btn lg-glass-btn lg-tone-emerald" data-i18n="login"></button>
 </form>
 <script>
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const formEl = document.querySelector(".auth-card");
+  const errorEl = document.querySelector(".error");
+
+  function decorateError() {
+    if (!errorEl) return "";
+    const text = errorEl.textContent.trim();
+    if (!text) return "";
+    const svg = document.createElementNS(SVG_NS, "svg");
+    svg.setAttribute("class", "error-icon");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.25");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("aria-hidden", "true");
+
+    const ring = document.createElementNS(SVG_NS, "circle");
+    ring.setAttribute("cx", "12");
+    ring.setAttribute("cy", "12");
+    ring.setAttribute("r", "9.5");
+    ring.setAttribute("stroke-opacity", "0.35");
+
+    const lineA = document.createElementNS(SVG_NS, "line");
+    lineA.setAttribute("class", "err-stroke");
+    lineA.setAttribute("x1", "8.5");
+    lineA.setAttribute("y1", "8.5");
+    lineA.setAttribute("x2", "15.5");
+    lineA.setAttribute("y2", "15.5");
+
+    const lineB = document.createElementNS(SVG_NS, "line");
+    lineB.setAttribute("class", "err-stroke err-stroke-b");
+    lineB.setAttribute("x1", "15.5");
+    lineB.setAttribute("y1", "8.5");
+    lineB.setAttribute("x2", "8.5");
+    lineB.setAttribute("y2", "15.5");
+
+    svg.append(ring, lineA, lineB);
+    const label = document.createElement("span");
+    label.textContent = text;
+    errorEl.replaceChildren(svg, label);
+    return text;
+  }
+
+  const themeBtn = document.getElementById("theme-btn");
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      if (typeof toggleTheme === "function") toggleTheme();
+      triggerHaptic("selection");
+    });
+  }
+  document.getElementById("lang-btn").addEventListener("click", () => {
+    triggerHaptic("selection");
+    toggleLang();
+    document.title = t("login_title");
+    decorateError();
+  });
   applyLang();
   document.title = t("login_title");
+
+  const initialError = decorateError();
+  if (initialError) {
+    formEl.classList.add("has-error");
+    shake(formEl);
+    showIsland("error", initialError);
+    triggerHaptic("error");
+  }
 </script>
 </body>
 </html>
